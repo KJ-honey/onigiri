@@ -146,6 +146,19 @@
       const scorePlayerEl = document.getElementById("score-player");
       const scoreCpuEl = document.getElementById("score-cpu");
 
+      const sprites = {
+        userStd: new Image(),
+        userAct: new Image(),
+        cpuStd: new Image(),
+        cpuAct: new Image(),
+        ready: false,
+      };
+
+      sprites.userStd.src = "user-std.png";
+      sprites.userAct.src = "user-act.png";
+      sprites.cpuStd.src = "cpu-std.png";
+      sprites.cpuAct.src = "cpu-act.png";
+
       const state = {
         phase: "boot",
         swap: false,
@@ -158,6 +171,7 @@
         roundTimeout: null,
         cpuTimeout: null,
         resultTimeout: null,
+        actionUntil: 0,
       };
 
       const rand = (min, max) => Math.random() * (max - min) + min;
@@ -241,6 +255,7 @@
         if (flashSwap) {
           flashScreen();
           state.swap = !state.swap;
+          state.actionUntil = performance.now() + 350;
         }
         setStatus(state.resultText, "signal-pop");
         setHint("");
@@ -325,8 +340,30 @@
         drawBackground();
         const leftX = state.swap ? 520 : 90;
         const rightX = state.swap ? 90 : 520;
-        drawAuntie(leftX, 140);
-        drawOnigiri(rightX, 150);
+        const useAct = performance.now() < state.actionUntil;
+        if (sprites.ready) {
+          const userSprite = useAct ? sprites.userAct : sprites.userStd;
+          const cpuSprite = useAct ? sprites.cpuAct : sprites.cpuStd;
+          ctx.imageSmoothingEnabled = false;
+          const baseY = 300;
+          const targetW = 140;
+          const targetH = 140;
+          const drawSprite = (img, x) => {
+            const scale = Math.min(
+              targetW / img.width,
+              targetH / img.height,
+              1
+            );
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            ctx.drawImage(img, x, baseY - h, w, h);
+          };
+          drawSprite(userSprite, leftX);
+          drawSprite(cpuSprite, rightX);
+        } else {
+          drawAuntie(leftX, 140);
+          drawOnigiri(rightX, 150);
+        }
       }
 
       function gameLoop() {
@@ -337,6 +374,15 @@
       document.addEventListener("keydown", () => handlePlayerAction());
       document.addEventListener("pointerdown", (event) => {
         if (event.isPrimary) handlePlayerAction();
+      });
+
+      Promise.all([
+        new Promise((resolve) => (sprites.userStd.onload = resolve)),
+        new Promise((resolve) => (sprites.userAct.onload = resolve)),
+        new Promise((resolve) => (sprites.cpuStd.onload = resolve)),
+        new Promise((resolve) => (sprites.cpuAct.onload = resolve)),
+      ]).then(() => {
+        sprites.ready = true;
       });
 
       updateScores();
