@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ja">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>오니기리</title>
+    <title>おにぎり</title>
     <link
       rel="preconnect"
       href="https://fonts.googleapis.com"
@@ -93,14 +93,14 @@
       <header class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
         <div>
           <h1 class="text-4xl md:text-5xl font-black text-[#1b1b1b]">
-            오니기리
+            おにぎり
           </h1>
           <p class="text-sm md:text-base text-[#1b1b1b]/70">
-            "기리!"에 반응해서 CPU보다 빨리 눌러주세요.
+            "ぎり！"に反応してCPUより早く押してください。
           </p>
         </div>
         <div class="retro-panel bg-white px-4 py-2 text-center">
-          <div class="text-xs text-[#1b1b1b]/70">승점</div>
+          <div class="text-xs text-[#1b1b1b]/70">得点</div>
           <div class="text-2xl font-black">
             <span id="score-player">0</span>
             :
@@ -112,8 +112,8 @@
       <section class="relative retro-panel bg-white p-3 md:p-4">
         <div class="absolute inset-0 pointer-events-none" id="flash-layer"></div>
         <div class="flex items-center justify-between px-1 pb-2 text-sm md:text-base">
-          <div class="font-bold text-[#1b1b1b]">유저: 주부 아줌마</div>
-          <div class="font-bold text-[#1b1b1b]">CPU: 주먹밥</div>
+          <div class="font-bold text-[#1b1b1b]">ユーザー: 主婦のおばさん</div>
+          <div class="font-bold text-[#1b1b1b]">CPU: おにぎり</div>
         </div>
         <div class="relative w-full">
           <canvas id="game-canvas" width="800" height="360" class="w-full rounded-md"></canvas>
@@ -133,7 +133,7 @@
       </section>
 
       <footer class="text-xs md:text-sm text-[#1b1b1b]/70 text-center">
-        키보드 아무 키 또는 화면 아무 곳을 터치하세요.
+        キーボードの何かキーまたは画面のどこかをタッチしてください。
       </footer>
     </main>
 
@@ -213,8 +213,8 @@
         state.resultText = "";
         state.cpuReaction = null;
         if (resetSwap) state.swap = false;
-        setStatus("게임스타트!", "signal-pop");
-        setHint("기리!가 나올 때까지 기다리세요");
+        setStatus("ゲームスタート！", "signal-pop");
+        setHint("ぎり！が出るまで待ってください");
         state.roundTimeout = setTimeout(() => {
           state.phase = "waiting";
           setStatus("");
@@ -222,8 +222,8 @@
           state.roundTimeout = setTimeout(() => {
             state.phase = "signal";
             state.signalTime = performance.now();
-            setStatus("기리!", "signal-pop");
-            setHint("지금! 아무 키 또는 터치");
+            setStatus("ぎり！", "signal-pop");
+            setHint("今！何かキーまたはタッチ");
             const base = state.cpuBaseMs;
             state.cpuReaction = Math.max(80, rand(base * 0.8, base * 1.05));
             console.log(state.cpuReaction);
@@ -231,7 +231,7 @@
               if (state.phase === "signal") {
                 finalizeRound({
                   winner: "cpu",
-                  message: "CPU가 더 빨랐어요!",
+                  message: "CPUがより早かったです！",
                   flashSwap: true,
                 });
               }
@@ -261,7 +261,7 @@
         setHint("");
         state.resultTimeout = setTimeout(() => {
           state.phase = "result";
-          setHint("한번 더 클릭하면 재시작");
+          setHint("もう一度クリックすると再開");
         }, 2000);
       }
 
@@ -274,7 +274,7 @@
           finalizeRound({
             winner: win ? "player" : "cpu",
             message:
-              (win ? "승리! " : "패배... ") + Math.round(reaction) + "ms",
+              (win ? "勝利！ " : "敗北... ") + Math.round(reaction) + "ms",
             flashSwap: true,
           });
           return;
@@ -283,7 +283,7 @@
         if (state.phase === "ready" || state.phase === "waiting") {
           finalizeRound({
             winner: "cpu",
-            message: "성급했어요! 패배...",
+            message: "早すぎました！敗北...",
             flashSwap: false,
           });
           return;
