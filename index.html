@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>오니기리</title>
+    <link
+      rel="preconnect"
+      href="https://fonts.googleapis.com"
+    />
+    <link
+      rel="preconnect"
+      href="https://fonts.gstatic.com"
+      crossorigin
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root {
+        --bg: #f7dfb1;
+        --accent: #ff4d6d;
+        --accent-dark: #b0172d;
+        --pixel: #1b1b1b;
+        --kitchen: #ffd9a0;
+        --counter: #ffb86c;
+        --floor: #f2c078;
+      }
+      * {
+        font-family: "M PLUS Rounded 1c", system-ui, sans-serif;
+      }
+      body {
+        background: radial-gradient(circle at top, #fff5d4, var(--bg));
+      }
+      canvas {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        background: var(--kitchen);
+      }
+      .retro-panel {
+        border: 3px solid #1b1b1b;
+        box-shadow: 6px 6px 0 #1b1b1b;
+      }
+      .flash {
+        animation: flash 0.18s steps(2, end) 2;
+      }
+      @keyframes flash {
+        0% {
+          filter: brightness(1);
+        }
+        50% {
+          filter: brightness(2);
+        }
+        100% {
+          filter: brightness(1);
+        }
+      }
+      .signal-pop {
+        animation: pop 0.35s ease-out;
+      }
+      @keyframes pop {
+        0% {
+          transform: scale(0.7);
+          opacity: 0;
+        }
+        70% {
+          transform: scale(1.08);
+          opacity: 1;
+        }
+        100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+      }
+      .blink {
+        animation: blink 0.8s steps(2, end) infinite;
+      }
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.2;
+        }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen flex items-center justify-center p-4">
+    <main class="w-full max-w-5xl space-y-4">
+      <header class="flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-4xl md:text-5xl font-black text-[#1b1b1b]">
+            오니기리
+          </h1>
+          <p class="text-sm md:text-base text-[#1b1b1b]/70">
+            "기리!"에 반응해서 CPU보다 빨리 눌러주세요.
+          </p>
+        </div>
+        <div class="retro-panel bg-white px-4 py-2 text-center">
+          <div class="text-xs text-[#1b1b1b]/70">승점</div>
+          <div class="text-2xl font-black">
+            <span id="score-player">0</span>
+            :
+            <span id="score-cpu">0</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="relative retro-panel bg-white p-3 md:p-4">
+        <div class="absolute inset-0 pointer-events-none" id="flash-layer"></div>
+        <div class="flex items-center justify-between px-1 pb-2 text-sm md:text-base">
+          <div class="font-bold text-[#1b1b1b]">유저: 주부 아줌마</div>
+          <div class="font-bold text-[#1b1b1b]">CPU: 주먹밥</div>
+        </div>
+        <div class="relative w-full">
+          <canvas id="game-canvas" width="800" height="360" class="w-full rounded-md"></canvas>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <div
+              id="status-text"
+              class="text-4xl md:text-5xl font-black text-[#1b1b1b] drop-shadow"
+            ></div>
+          </div>
+          <div class="absolute bottom-3 left-0 right-0 flex items-center justify-center">
+            <div
+              id="hint-text"
+              class="text-xs md:text-sm font-bold text-[#1b1b1b]/70 blink"
+            ></div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="text-xs md:text-sm text-[#1b1b1b]/70 text-center">
+        키보드 아무 키 또는 화면 아무 곳을 터치하세요.
+      </footer>
+    </main>
+
+    <script>
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+      const statusText = document.getElementById("status-text");
+      const hintText = document.getElementById("hint-text");
+      const flashLayer = document.getElementById("flash-layer");
+      const scorePlayerEl = document.getElementById("score-player");
+      const scoreCpuEl = document.getElementById("score-cpu");
+
+      const state = {
+        phase: "boot",
+        swap: false,
+        signalTime: 0,
+        cpuReaction: null,
+        cpuBaseMs: 800,
+        playerScore: 0,
+        cpuScore: 0,
+        resultText: "",
+        roundTimeout: null,
+        cpuTimeout: null,
+        resultTimeout: null,
+      };
+
+      const rand = (min, max) => Math.random() * (max - min) + min;
+
+      function setStatus(text, className = "") {
+        statusText.textContent = text;
+        statusText.className =
+          "text-4xl md:text-5xl font-black text-[#1b1b1b] drop-shadow " +
+          className;
+      }
+
+      function setHint(text) {
+        hintText.textContent = text;
+      }
+
+      function updateScores() {
+        scorePlayerEl.textContent = state.playerScore;
+        scoreCpuEl.textContent = state.cpuScore;
+      }
+
+      function clearTimers() {
+        if (state.roundTimeout) clearTimeout(state.roundTimeout);
+        if (state.cpuTimeout) clearTimeout(state.cpuTimeout);
+        if (state.resultTimeout) clearTimeout(state.resultTimeout);
+        state.roundTimeout = null;
+        state.cpuTimeout = null;
+        state.resultTimeout = null;
+      }
+
+      function flashScreen() {
+        flashLayer.classList.remove("flash");
+        void flashLayer.offsetWidth;
+        flashLayer.classList.add("flash");
+      }
+
+      function startRound(resetSwap = false) {
+        clearTimers();
+        state.phase = "ready";
+        state.resultText = "";
+        state.cpuReaction = null;
+        if (resetSwap) state.swap = false;
+        setStatus("게임스타트!", "signal-pop");
+        setHint("기리!가 나올 때까지 기다리세요");
+        state.roundTimeout = setTimeout(() => {
+          state.phase = "waiting";
+          setStatus("");
+          const delay = rand(2000, 6000);
+          state.roundTimeout = setTimeout(() => {
+            state.phase = "signal";
+            state.signalTime = performance.now();
+            setStatus("기리!", "signal-pop");
+            setHint("지금! 아무 키 또는 터치");
+            const base = state.cpuBaseMs;
+            state.cpuReaction = Math.max(80, rand(base * 0.8, base * 1.05));
+            console.log(state.cpuReaction);
+            state.cpuTimeout = setTimeout(() => {
+              if (state.phase === "signal") {
+                finalizeRound({
+                  winner: "cpu",
+                  message: "CPU가 더 빨랐어요!",
+                  flashSwap: true,
+                });
+              }
+            }, state.cpuReaction);
+          }, delay);
+        }, 1000);
+      }
+
+      function finalizeRound({ winner, message, flashSwap }) {
+        clearTimers();
+        state.phase = "cooldown";
+        state.resultText = message;
+        if (winner === "player") {
+          state.playerScore += 1;
+          state.cpuBaseMs /= 1.2;
+        } else {
+          state.cpuScore += 1;
+          state.cpuBaseMs *= 1.1;
+        }
+        updateScores();
+        if (flashSwap) {
+          flashScreen();
+          state.swap = !state.swap;
+        }
+        setStatus(state.resultText, "signal-pop");
+        setHint("");
+        state.resultTimeout = setTimeout(() => {
+          state.phase = "result";
+          setHint("한번 더 클릭하면 재시작");
+        }, 2000);
+      }
+
+      function handlePlayerAction() {
+        if (state.phase === "signal") {
+          const reaction = performance.now() - state.signalTime;
+          const cpuReact =
+            typeof state.cpuReaction === "number" ? state.cpuReaction : Infinity;
+          const win = reaction <= cpuReact;
+          finalizeRound({
+            winner: win ? "player" : "cpu",
+            message:
+              (win ? "승리! " : "패배... ") + Math.round(reaction) + "ms",
+            flashSwap: true,
+          });
+          return;
+        }
+
+        if (state.phase === "ready" || state.phase === "waiting") {
+          finalizeRound({
+            winner: "cpu",
+            message: "성급했어요! 패배...",
+            flashSwap: false,
+          });
+          return;
+        }
+
+        if (state.phase === "cooldown") {
+          return;
+        }
+
+        if (state.phase === "result") {
+          startRound(true);
+        }
+      }
+
+      function drawPixelRect(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function drawBackground() {
+        drawPixelRect(0, 0, canvas.width, canvas.height, "#ffd9a0");
+        drawPixelRect(0, canvas.height * 0.65, canvas.width, canvas.height * 0.2, "#f2c078");
+        drawPixelRect(0, canvas.height * 0.85, canvas.width, canvas.height * 0.15, "#e2a85f");
+        drawPixelRect(0, canvas.height * 0.6, canvas.width, 8, "#1b1b1b");
+        for (let i = 0; i < canvas.width; i += 40) {
+          drawPixelRect(i + 10, canvas.height * 0.3, 12, 20, "#fef3d0");
+          drawPixelRect(i + 14, canvas.height * 0.3 + 6, 4, 8, "#ffc0cb");
+        }
+      }
+
+      function drawAuntie(x, y) {
+        drawPixelRect(x + 10, y + 20, 40, 40, "#f7c6a3");
+        drawPixelRect(x + 12, y + 24, 36, 18, "#ffefd5");
+        drawPixelRect(x + 10, y + 10, 40, 16, "#3a2d2d");
+        drawPixelRect(x + 0, y + 60, 60, 30, "#ff7f50");
+        drawPixelRect(x + 6, y + 90, 18, 18, "#3a2d2d");
+        drawPixelRect(x + 36, y + 90, 18, 18, "#3a2d2d");
+        drawPixelRect(x + 60, y + 50, 20, 14, "#ff7f50");
+        drawPixelRect(x + 72, y + 44, 14, 10, "#f7c6a3");
+      }
+
+      function drawOnigiri(x, y) {
+        drawPixelRect(x + 0, y + 10, 70, 60, "#ffffff");
+        drawPixelRect(x + 10, y + 0, 50, 15, "#ffffff");
+        drawPixelRect(x + 20, y + 60, 30, 18, "#1b1b1b");
+        drawPixelRect(x + 22, y + 62, 26, 14, "#2b2b2b");
+        drawPixelRect(x + 24, y + 24, 8, 8, "#1b1b1b");
+        drawPixelRect(x + 44, y + 24, 8, 8, "#1b1b1b");
+        drawPixelRect(x + 32, y + 40, 6, 4, "#1b1b1b");
+        drawPixelRect(x + 6, y + 30, 12, 10, "#ffe5b4");
+      }
+
+      function drawScene() {
+        drawBackground();
+        const leftX = state.swap ? 520 : 90;
+        const rightX = state.swap ? 90 : 520;
+        drawAuntie(leftX, 140);
+        drawOnigiri(rightX, 150);
+      }
+
+      function gameLoop() {
+        drawScene();
+        requestAnimationFrame(gameLoop);
+      }
+
+      document.addEventListener("keydown", () => handlePlayerAction());
+      document.addEventListener("pointerdown", (event) => {
+        if (event.isPrimary) handlePlayerAction();
+      });
+
+      updateScores();
+      startRound(true);
+      gameLoop();
+    </script>
+  </body>
+</html>
